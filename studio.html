@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ClipScout · Studio</title>
+<link rel="stylesheet" href="/studio.css">
+<body>
+<header><div class="wrap bar">
+  <b class="logo"><svg viewBox="0 0 36 36" width="34" height="34" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#c4fa74"/><path d="M9 14V9h6m6 0h6v5M9 22v5h6m6 0h6v-5M15 13l8 5-8 5Z" stroke="#132013" stroke-width="2.5" fill="none" stroke-linejoin="round"/></svg>ClipScout</b>
+  <nav><button data-page="radar">Discover</button><button data-page="make">New clip</button><button data-page="library">Projects <span id="total"></span></button></nav>
+  <button id="settings">Settings</button>
+</div></header>
+<main class="wrap">
+<section id="radar">
+  <div class="eyebrow">CREATOR RADAR</div>
+  <div class="bar title"><h1>What’s moving</h1><button class="primary" id="scan">Scan now ↗</button></div>
+  <p id="last"></p>
+  <div class="metrics" id="metrics"></div>
+  <div class="bar controls">
+    <div class="tabs" id="filters"><button data-feed="live">Live now</button><button data-feed="upload">New videos</button><button data-feed="highlight">Highlights</button><button data-feed="events">Activity</button></div>
+    <input id="search" type="search" aria-label="Filter feed" placeholder="Search title or creator">
+    <select id="sort" aria-label="Sort"><option value="score">Trending</option><option value="date">Newest</option><option value="views">Most watched</option></select>
+  </div>
+  <div class="actions" id="topics"></div><div id="results"></div>
+  <p id="warnings"></p>
+</section>
+<section id="make" hidden>
+  <div class="eyebrow">CLIP STUDIO</div><h1>Make a cut</h1>
+  <div class="columns">
+    <form id="import" class="panel">
+      <h2>01 &nbsp; Source</h2>
+      <label>Video link<input id="link" type="url" placeholder="YouTube, Twitch VOD, clip or approved MP4 URL"></label>
+      <label id="drop">Or choose a local MP4 or MOV · up to 8 GiB<input type="file" accept=".mp4,.mov" id="video"></label>
+      <label>Optional SRT captions<input type="file" accept=".srt" id="srt"></label>
+      <p>Without an SRT, Whisper transcribes locally. Check available tools in Settings.</p>
+      <label class="check"><input id="rights" type="checkbox" required>I have permission to download, edit and reuse this recording.</label>
+      <button id="start" class="primary">Analyze &amp; render →</button><p id="uploadStatus" role="status"></p>
+    </form>
+    <div>
+      <div class="panel">
+        <h2>02 &nbsp; Edit settings</h2>
+        <div class="pair"><label>Max clips<input type="number" min="1" max="10" value="3" id="count"></label><label>Target seconds<input type="number" min="15" max="55" value="32" id="target"></label></div>
+        <label>Framing<select id="layout"><option value="fit">Full frame · blurred fill</option><option value="motion">Crop · motion center</option><option value="center">Crop · center</option></select></label>
+        <label>Captions<select id="style"><option value="pulse">Highlight current word</option><option value="plain">Plain white</option></select></label>
+        <p>1080 × 1920 &nbsp; / &nbsp; H.264 + AAC &nbsp; / &nbsp; 9:16</p>
+      </div>
+      <div class="panel"><h2>Test your setup</h2><p>Render an 18-second color chart with captions and a quiet tone. Only FFmpeg is needed.</p><button id="sample">Run test render</button></div>
+    </div>
+  </div>
+</section>
+<section id="library" hidden>
+  <div class="eyebrow">REVIEW ROOM</div>
+  <div class="bar title"><h1>Projects</h1><button class="primary" data-page="make">+ New clip</button></div>
+  <div class="projects"><aside id="jobs"></aside><div id="review"></div></div>
+</section>
+<footer><span id="health"></span><span>Local studio &nbsp; / &nbsp; Manual publishing</span></footer>
+</main>
+<dialog id="prefs"><form id="config">
+  <div class="bar title"><h2>Radar settings</h2><button type="button" id="close" aria-label="Close">×</button></div>
+  <p id="tools"></p>
+  <label>YouTube handles · separated by commas<input id="youtube" placeholder="@channel, @another"></label>
+  <label>Twitch usernames<input id="twitch" placeholder="streamer, another"></label>
+  <div class="pair"><label>YouTube region<input id="region" maxlength="2"></label><label>Twitch chart language<input id="language" maxlength="2"></label></div>
+  <label class="check"><input type="checkbox" id="charts">Include popular videos and top live channels</label>
+  <label class="check"><input type="checkbox" id="liveSearch">Extra YouTube live search per channel · uses search quota</label>
+  <label class="check"><input type="checkbox" id="auto">Repeat scans while Studio runs</label>
+  <label>Minutes between scans<input type="number" min="10" max="1440" id="minutes"></label>
+  <p>API credentials stay in your local .env file. Restart after changing credentials.</p>
+  <button class="primary">Save and scan</button><p id="settingsError" role="alert"></p>
+</form></dialog>
+<div id="toast" hidden role="status"></div>
+<script type="module" src="/ui.js"></script>
+</body></html>

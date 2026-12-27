@@ -1,0 +1,16 @@
+# Copy this file to .env to enable discovery. Keep .env on your machine.
+YOUTUBE_API_KEY=
+TWITCH_CLIENT_ID=
+TWITCH_CLIENT_SECRET=
+# Optional Twitch clip downloads for your own or managed channel
+TWITCH_EDITOR_ID=
+TWITCH_EDITOR_TOKEN=
+# Only enter exact HTTPS hostnames you trust for direct video downloads
+MEDIA_HOSTS=
+WATCH_INBOX=0
+WHISPER_MODEL=base
+PORT=4173
+# Optional absolute paths, for example
+# FFMPEG=C:/Tools/ffmpeg/bin/ffmpeg.exe
+# WHISPER=C:/Tools/Python/Scripts/whisper.exe
+# YTDLP=C:/Tools/yt-dlp.exe

@@ -1,7 +1,13 @@
 {
-  "name":"clipscout",
-  "private":true,
-  "type":"module",
-  "scripts":{"test":"node --test","demo":"node cli.js demo"},
-  "engines":{"node":">=22"}
+  "name": "clipscout",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node studio.mjs",
+    "test": "node --test",
+    "demo": "node cli.js demo",
+    "test:video": "node render-check.mjs",
+    "test:flow": "node flow-check.mjs"
+  },
+  "engines": { "node": ">=22" }
 }
