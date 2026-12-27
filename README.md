@@ -2,15 +2,24 @@
 
 Find live streams, catch rising uploads and edit vertical clips in a local browser dashboard. Review every export before posting. Use only recordings you own or have permission to download, edit and publish.
 
-## First run
+## Try it without an account
+
+With [Node.js 22 or newer](https://nodejs.org/), run `npm run demo` to select moments from a fictional transcript and generate a sample SRT. Run `npm test` to check the offline logic. Neither command requires FFmpeg, API keys or an npm install.
+
+## First video export
 
 1. Install [Node.js 22 or newer](https://nodejs.org/) and [FFmpeg](https://ffmpeg.org/download.html) with libass, libx264 and AAC. On Windows, use a full build and put its bin directory on PATH. Reopen the terminal after installation.
-2. Run **Start-ClipScout.cmd** on Windows or run **npm start** from this directory. No npm install is required.
-3. Open **http://127.0.0.1:4173** in your browser. Use the exact address printed by Studio. Leave the terminal open.
-4. Select **New clip → Run test render**. The 18-second test uses a color chart, a quiet tone and timed captions. It works offline without any account.
-5. For your own footage, choose a video and optional SRT, confirm reuse permission, then select **Analyze & render**. You need Whisper if you don't supply timed captions.
+2. Run `npm run doctor` to check your local tools. It reports missing FFmpeg capabilities and optional integrations without printing credentials or calling the services.
+3. Run **Start-ClipScout.cmd** on Windows or run **npm start** from this directory. No npm install is required.
+4. Open **http://127.0.0.1:4173** in your browser. Use the exact address printed by Studio. Leave the terminal open.
+5. Select **New clip → Run test render**. The 18-second test uses a color chart, a quiet tone and timed captions. It works offline without any account.
+6. For your own footage, choose a video and optional SRT, confirm reuse permission, then select **Analyze & render**. You need Whisper if you don't supply timed captions.
 
-**Before entering keys**, copy settings.example to .env in the project root. Edit only .env. Restart Studio after changes. Existing environment variables take precedence. Keep the project private and never commit credentials. The original .gitignore excludes .env, out/ and inbox/.
+## Optional account setup
+
+**Windows YouTube shortcut** — Stop Studio, then run **Connect-YouTube.cmd**. Paste your own restricted YouTube Data API v3 key into the masked prompt. The helper tests it with Google before saving it to the local .env file and starting Studio. A failed check leaves your configuration unchanged.
+
+**Manual setup on any OS** — If .env does not already exist, copy settings.example to .env in the project root. Edit only .env. Restart Studio after changes. Existing environment variables take precedence. Keys are stored as plain text locally. Never share .env or a ZIP of your working directory. Share a clean Git snapshot instead.
 
 On Windows, these optional commands install FFmpeg and the speech and video utilities. The Python commands assume Python 3.11, pip and its Scripts directory on PATH.
 
@@ -23,10 +32,10 @@ Use **Settings** to check detected tools. A green credential check means configu
 
 | Source | Configure in .env | What the agent checks |
 | --- | --- | --- |
-| [YouTube Data API](https://console.cloud.google.com/apis/library/youtube.googleapis.com) | YOUTUBE_API_KEY restricted to Data API v3 | Up to 50 popular videos for your region and 25 uploads per watched handle or channel ID. Optional extra live search per channel. |
+| [YouTube Data API](https://console.cloud.google.com/apis/library/youtube.googleapis.com) | YOUTUBE_API_KEY restricted to Data API v3 | Up to 50 popular videos per selected region and 25 uploads per watched handle or channel ID. Optional extra live search per channel. |
 | [Twitch developer console](https://dev.twitch.tv/console/apps) | TWITCH_CLIENT_ID and TWITCH_CLIENT_SECRET | Top 30 streams by language, live watchlist, 15 recent videos and up to 15 highlights per watched channel. |
 
-Brazil and Portuguese are the defaults for the regional charts. Watched accounts can be anywhere. Use **+ Track** on a result or paste comma-separated handles in **Settings**. YouTube accounts followed from results are stored as stable channel IDs. Turn off popular charts for a watchlist-only feed. Both platforms work independently.
+New installs start with empty watchlists, US, UK and Brazilian YouTube charts and all Twitch languages. In **Settings**, enter up to five country codes such as `US, GB, BR, CA, AU`. Each country uses a separate chart request. Duplicate videos appear once with matching country codes. Saved settings and single-region configurations still work. Watched accounts can be anywhere. Use **+ Track** on a result or paste comma-separated handles in **Settings**. YouTube accounts followed from results are stored as stable channel IDs. Turn off popular charts for a watchlist-only feed. Both platforms work independently.
 
 * **Live now** shows reported viewer counts. Missing audience counts display a dash. Broadcasts link to their original platform. Start editing when a recording is available.
 * **New videos** and **Highlights** use a 72-hour window. Sorting by trend blends recent hourly growth (70%) and lifetime hourly pace (30%), then halves the score every 36 hours. A 30-minute floor softens first-minute spikes. The first scan uses average pace alone. A new measurement needs at least five minutes between samples.
@@ -66,6 +75,8 @@ Projects, source copies, transcripts, review decisions and cached results live u
     npm test
     npm run test:video
     npm run test:flow
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for small starter tasks, test expectations and the release checklist.
 
 The first command runs offline unit tests with mocked API responses. The video test exercises three layouts using FFmpeg. The flow test calls Studio's request handlers and real worker directly, covering uploads, range reads, approvals, re-cuts and original preservation. Both integration checks use disposable temporary directories. Live provider access, external downloading, speech model installation and visual browser checks are separate.
 

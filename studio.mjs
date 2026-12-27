@@ -1,5 +1,6 @@
 import {createServer} from 'node:http'
-import {fork,spawnSync} from 'node:child_process'
+import {diagnose} from './doctor.mjs'
+import {fork} from 'node:child_process'
 import {createReadStream,mkdirSync,existsSync,readFileSync,writeFileSync,renameSync,statSync,readdirSync,copyFileSync,rmSync} from 'node:fs'
 import {join,resolve} from 'node:path'
 import {randomUUID} from 'node:crypto'
@@ -36,16 +37,7 @@ for(const id of readdirSync(root)){
   if(pending(job)) update(job,{phase:'failed',status:'Interrupted. Retry if the source was saved.'})
   jobs.set(id,job)
 }
-function available(program,args){
-  const result=spawnSync(program,args,{windowsHide:true,timeout:15000,stdio:'ignore'})
-  return result.status===0
-}
-const tools={
-  FFmpeg:available(process.env.FFMPEG||'ffmpeg',['-version']),
-  Whisper:available(process.env.WHISPER||'whisper',['--help']),
-  'yt-dlp':available(process.env.YTDLP||'yt-dlp',['--version']),
-  YouTube:!!process.env.YOUTUBE_API_KEY,Twitch:!!(process.env.TWITCH_CLIENT_ID && process.env.TWITCH_CLIENT_SECRET)
-}
+const {tools}=diagnose()
 
 async function scan(){
   if(scanning) return

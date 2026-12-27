@@ -47,7 +47,7 @@ test('research integrates live YouTube, Twitch highlights and matching VOD offse
     if(!data) throw Error('Unhandled endpoint')
     return {ok:true,json:async()=>data}
   })
-  const report=await research({youtube:['abc'],twitch:['name'],liveSearch:true},{},now)
+  const report=await research({region:'BR',youtube:['abc'],twitch:['name'],liveSearch:true},{},now)
   assert.equal(report.errors.length,1)
   assert.match(report.errors[0],/403/)
   assert.equal(report.list.length,5)

@@ -1,5 +1,5 @@
 import {topics} from './topics.mjs'
-export const defaults={youtube:[],twitch:[],region:'BR',language:'pt',charts:true,liveSearch:false,minutes:30,auto:false}
+export const defaults={youtube:[],twitch:[],region:'US,GB,BR',language:'',charts:true,liveSearch:false,minutes:30,auto:false}
 export function settings(input={}){
   const o={...defaults,...input}
   for(const name of ['youtube','twitch']){
@@ -8,7 +8,11 @@ export function settings(input={}){
     const pattern=name==='youtube'?/^[\p{L}\p{N}_.-]{1,64}$/u:/^[a-zA-Z0-9_]{1,25}$/
     if(o[name].some(s=>!pattern.test(s))) throw Error('Enter handles, not channel links.')
   }
-  if(!/^[A-Z]{2}$/.test(o.region)||!/^([a-z]{2})?$/.test(o.language)) throw Error('Check region and language codes.')
+  if(typeof o.region!=='string') throw Error('Enter YouTube country codes.')
+  const codes=[...new Set(o.region.split(',').map(v=>v.trim().toUpperCase()))]
+  if(codes.length>5||codes.some(c=>!/^[A-Z]{2}$/.test(c))) throw Error('Use 1 to 5 two-letter country codes separated by commas.')
+  o.region=codes.join(',')
+  if(typeof o.language!=='string'||!/^([a-z]{2})?$/.test(o.language)) throw Error('Enter a two-letter Twitch language code or leave it blank.')
   if(!Number.isInteger(o.minutes)||o.minutes<10||o.minutes>1440) throw Error('Choose 10 to 1440 minutes.')
   for(const k of ['charts','liveSearch','auto']) if(typeof o[k]!=='boolean') throw Error('Invalid switch')
   return Object.fromEntries(Object.keys(defaults).map(k=>[k,o[k]]))
@@ -74,17 +78,22 @@ export async function research(config,old={},now=Date.now()){
   async function youtube(){
     if(!process.env.YOUTUBE_API_KEY) return errors.push('YouTube · Set YOUTUBE_API_KEY to scan')
     const ids=new Set(),part='snippet,contentDetails,statistics,liveStreamingDetails'
-    function append(items){
+    const markets=new Map()
+    function append(items,region){
       for(const {id,snippet:s,contentDetails:d,statistics:t,liveStreamingDetails:l} of items){
         if(!s||s.liveBroadcastContent==='upcoming') continue
+        if(!markets.has(id)) markets.set(id,[])
+        if(region) markets.get(id).push(region)
         const live=s.liveBroadcastContent==='live'&&!l?.actualEndTime
         const views=live?l?.concurrentViewers:t?.viewCount
-        rows.push({key:'yt:'+id,type:live?'live':'upload',platform:'YouTube',handle:s.channelId,creator:s.channelTitle,title:s.title,
+        rows.push({key:'yt:'+id,regions:markets.get(id),type:live?'live':'upload',platform:'YouTube',handle:s.channelId,creator:s.channelTitle,title:s.title,
           date:(live?l?.actualStartTime:l?.actualEndTime)||s.publishedAt,views:views==null?null:Number(views),
           url:'https://www.youtube.com/watch?v='+id,duration:d?.duration})
       }
     }
-    if(cfg.charts) await attempt('YouTube chart',async()=>append(await yt('videos',{part,chart:'mostPopular',regionCode:cfg.region,maxResults:50})))
+    if(cfg.charts) for(const regionCode of cfg.region.split(',')){
+      await attempt('YouTube chart '+regionCode,async()=>append(await yt('videos',{part,chart:'mostPopular',regionCode,maxResults:50}),regionCode))
+    }
     for(const forHandle of cfg.youtube){
       await attempt('YouTube @'+forHandle,async()=>{
         const channelFilter=/^UC[\w-]{22}$/.test(forHandle)?{id:forHandle}:{forHandle}
