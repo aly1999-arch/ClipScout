@@ -1,6 +1,6 @@
 # Connect ClipScout
 
-Start with one working export. Add only the connections you want. A local MP4 with audio can become a vertical video with Node and FFmpeg alone. Discovery, downloads, transcription and AI review are independent.
+Start with one working export. Add only the connections you want. A local MP4, MOV or WebM can become a vertical video with Node and FFmpeg alone. Discovery, downloads, transcription and AI review are independent.
 
 ## 1. Open the project folder
 
@@ -169,5 +169,5 @@ Doctor checks local programs without making provider API requests. The second co
 - **401 or 403** — Recheck the selected project, enabled API, token expiration, app permissions and quota. Verify the client ID and user token belong to the same app.
 - **429** — Stop repeated scanning and allow the service limit to reset. Reduce the number of channels or increase the interval.
 - **No videos** — Remove the search filter, select New videos, check the 72-hour window and look for provider warnings. Charts off with an empty watchlist yields no sources.
-- **First render fails** — Try the built-in sample. If that works, check your own source has audio and video and is a completed MP4 or MOV. Use a short H.264/AAC sample to isolate codec and memory issues.
+- **First render fails** — Try the built-in sample. If that works, check your own source has a video track and is a completed MP4, MOV or WebM. Use a short H.264/AAC sample to isolate codec and memory issues.
 - **Leaked key** — Revoke or rotate it with its provider and replace it locally. Deleting the chat or commit alone does not invalidate a credential.

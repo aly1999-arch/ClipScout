@@ -1,3 +1,4 @@
+import {isWebM} from './media.mjs'
 import {suggest} from './ollama.mjs'
 import {validateCaptions} from './subtitle-check.mjs'
 import {createServer} from 'node:http'
@@ -97,8 +98,8 @@ const seen=new Map()
 function inbox(){
   if(process.env.WATCH_INBOX!=='1'||!existsSync('inbox')||active||queue.length) return
   for(const entry of readdirSync('inbox',{withFileTypes:true})){
-    if(!entry.isFile()||!/\.(mp4|mov)$/i.test(entry.name)) continue
-    const src=resolve('inbox',entry.name),srt=src.slice(0,-4)+'.srt',st=statSync(src)
+    if(!entry.isFile()||!/\.(mp4|mov|webm)$/i.test(entry.name)) continue
+    const src=resolve('inbox',entry.name),srt=src.slice(0,src.lastIndexOf('.'))+'.srt',st=statSync(src)
     const signature=[entry.name,st.size,st.mtimeMs,existsSync(srt)?statSync(srt).mtimeMs:0].join('|')
     if([...jobs.values()].some(j=>j.signature===signature)||!st.size||st.size>maxBytes) continue
     if(seen.get(src)!==signature){seen.set(src,signature);continue}
@@ -138,7 +139,7 @@ function send(res,data,status=200){
 function stream(req,res,path){
   const size=statSync(path).size
   const ext=path.split('.').pop()
-  const type={mp4:'video/mp4',html:'text/html; charset=utf-8',md:'text/plain; charset=utf-8',css:'text/css',js:'text/javascript',mjs:'text/javascript',json:'application/json',txt:'text/plain; charset=utf-8',srt:'application/x-subrip'}[ext]
+  const type=ext==='mp4'&&isWebM(path)?'video/webm':{mp4:'video/mp4',html:'text/html; charset=utf-8',md:'text/plain; charset=utf-8',css:'text/css',js:'text/javascript',mjs:'text/javascript',json:'application/json',txt:'text/plain; charset=utf-8',srt:'application/x-subrip'}[ext]
   const range=req.headers.range?.match(/^bytes=(\d+)-(\d*)$/)
   const start=range?Number(range[1]):0,end=range?.[2]?Math.min(size-1,Number(range[2])):size-1
   if(start>end) return send(res,{error:'Invalid range'},416)

@@ -4,8 +4,8 @@ A good cut gives a viewer enough information to understand the moment and ends a
 
 ## Make the first export
 
-1. Run `npm start` in the project folder. Choose **New clip**. Use a completed MP4 or MOV with audio, from 2 seconds to 4 hours and up to 8 GiB. Local video and video link are alternatives.
-2. Select a caption path. Supply the full recording's UTF-8 SRT, let Whisper transcribe, or choose **No captions** to rank sound and movement. You can add captions to an individual cut later. For files with no audio track, first export a version with an audio track from your editor.
+1. Run `npm start` in the project folder. Choose **New clip**. Use a completed MP4, MOV or WebM, from 2 seconds to 4 hours and up to 8 GiB. Local video and video link are alternatives.
+2. Select a caption path. Supply the full recording's UTF-8 SRT, let Whisper transcribe, or choose **No captions** to rank sound and movement. You can add captions to an individual cut later. For silent footage, choose **No captions** or provide your own SRT. The renderer adds silent AAC when the source has no audio track.
 3. Try **Max clips 3**, **Target seconds 32** and **Full frame**. The duration is a preference for automatic picks. Fewer selections are normal for short or repetitive recordings.
 4. Leave **Analyze first** off for ready-made cuts. Turn it on to review the source and select moments yourself before rendering. This saves time on long recordings. Confirm permission and click **Analyze & render**.
 5. In **Projects**, wait for Ready for review. Select **Edit cut** or expand the original timeline. Click near a peak to seek. Green indicates audio level and purple represents frame changes. A hard cut or a flash can be a false positive.

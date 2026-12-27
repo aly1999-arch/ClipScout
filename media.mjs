@@ -1,5 +1,5 @@
 import {highlights} from './montage.mjs'
-import {copyFileSync} from 'node:fs'
+import {copyFileSync,openSync,readSync,closeSync} from 'node:fs'
 import {spawnSync} from 'node:child_process'
 import {readFileSync,writeFileSync,existsSync,rmSync,mkdirSync,renameSync} from 'node:fs'
 import {resolve,join} from 'node:path'
@@ -15,21 +15,32 @@ function run(command,args,cwd,maxBuffer=8*1024*1024) {
   }
   return r.stdout
 }
-const input=src=>['-nostdin','-v','error','-protocol_whitelist','file,pipe','-f','mov','-i',src]
+export function isWebM(src){
+  const file=openSync(src,'r')
+  try{
+    const sig=Buffer.alloc(4)
+    readSync(file,sig,0,4,0)
+    return sig.readUInt32BE(0)===0x1a45dfa3
+  }finally{closeSync(file)}
+}
+const input=src=>['-nostdin','-v','error','-protocol_whitelist','file,pipe','-f',isWebM(src)?'matroska':'mov','-i',src]
 export function probe(src){
   const r=spawnSync(ff,['-nostdin','-hide_banner',...input(src).slice(3)],{encoding:'utf8',windowsHide:true,timeout:30000})
   if(r.error?.code==='ENOENT') throw Error('FFmpeg missing. Install FFmpeg with libass and restart.')
   const info=r.stderr||''
   const m=/Duration: (\d+):(\d+):([\d.]+)/.exec(info)
   const v=/Video: ([^,\s]+)[^\r\n]*?\b(\d{2,5})x(\d{2,5})\b/.exec(info)
-  if(!m||!v||!info.includes('Audio:')) throw Error('Expected a complete MP4 or MOV with video and audio.')
+  if(!m||!v) throw Error('Expected a complete MP4, MOV or WebM with a video track.')
   const duration=+m[1]*3600 + +m[2]*60 + +m[3]
   if(duration<2 || duration>limit+1) throw Error('Use a recording between 2 seconds and 4 hours.')
-  return {duration,width:+v[2],height:+v[3],codec:v[1],aac:info.includes('Audio: aac')}
+  return {duration,width:+v[2],height:+v[3],codec:v[1],hasAudio:info.includes('Audio:'),aac:info.includes('Audio: aac')}
 }
-export function signals(src,duration){
+export function signals(src,duration,hasAudio=true){
   const size=48*27, fps=3
   const frames=run(ff,[...input(src),'-t',String(duration),'-vf','fps=3,scale=48:27,format=gray','-an','-f','rawvideo','pipe:1'],undefined,64*1024*1024)
+  // Some WebM headers include trailing time with no decoded frames.
+  const decoded=frames.length/size/fps
+  if(duration-decoded>.45) duration=decoded
   const motion=Array(Math.ceil(duration)).fill(0)
   let x=0,weight=0
   for(let i=size;i+size<=frames.length;i+=size){
@@ -42,8 +53,10 @@ export function signals(src,duration){
     const sec=Math.floor(i/size/fps)
     if(sec<motion.length) motion[sec]=Math.max(motion[sec],Math.round(change/size))
   }
+  if(!frames.length) throw Error('Empty video stream')
+  if(!hasAudio) return {duration,volume:motion.map(()=>-90),motion,focus:weight?x/weight/48:.5}
   const pcm=run(ff,[...input(src),'-t',String(duration),'-vn','-ar','4000','-ac','1','-f','s16le','pipe:1'],undefined,120*1024*1024)
-  if(!frames.length||!pcm.length) throw Error('Empty video or audio stream')
+  if(!pcm.length) throw Error('Empty audio stream')
   const volume=[]
   for(let i=0;i<pcm.length;i+=8000){
     let squared=0
@@ -65,9 +78,10 @@ export function analyze(src,dir,config={},progress=()=>{}){
   mkdirSync(dir,{recursive:true})
   const info=probe(src)
   progress('Measuring motion and audio')
-  const data=signals(src,info.duration)
+  const data=signals(src,info.duration,info.hasAudio)
+  info.duration=data.duration
   const sidecar=join(dir,'source.srt')
-  const clean=config.style==='off'
+  const clean=config.style==='off'||(!existsSync(sidecar)&&data.volume.every(v=>v<=-85))
   if(!clean) progress(existsSync(sidecar)?'Reading captions':'Transcribing speech')
   const raw=clean?null:existsSync(sidecar)?readFileSync(sidecar,'utf8'):transcribe(src,dir)
   const words=clean?[]:transcript(raw,info.duration)
@@ -87,7 +101,7 @@ export function analyze(src,dir,config={},progress=()=>{}){
 }
 export function render(src,dir,range,name,config={}){
   const {start,end}=range
-  const {duration,focus}=JSON.parse(readFileSync(join(dir,'analysis.json')))
+  const {duration,focus,hasAudio=true,signals}=JSON.parse(readFileSync(join(dir,'analysis.json')))
   if(!Number.isFinite(start)||!Number.isFinite(end)||start<0||end>duration+.001||end-start<2||end-start>90.001)
     throw Error('Cut must be 2–90 seconds within the source.')
   let excerpt=[],srt='',ass=''
@@ -124,7 +138,10 @@ export function render(src,dir,range,name,config={}){
   const crop='[0:v]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920:iw*'+center+'-ow/2:(ih-oh)/2'
   const filter=(['motion','center'].includes(config.layout)?crop:fit)+',setsar=1'+(srt?',ass='+name+'.ass':'')+'[v]'
   const file=name+'.partial.mp4'
-  run(ff,['-y','-ss',String(start),...input(src),'-t',String(end-start),'-filter_complex',filter,'-map','[v]','-map','0:a:0','-c:v','libx264','-preset','veryfast','-crf','19','-pix_fmt','yuv420p','-af','loudnorm=I=-16:TP=-1.5:LRA=11','-c:a','aac','-ar','48000','-movflags','+faststart',file],dir)
+  // Short silent tails can produce non-finite output from loudnorm.
+  const quiet=!hasAudio || signals?.volume?.slice(Math.floor(start),Math.ceil(end)).every(db=>db<=-85)
+  const silence=hasAudio?[]:['-f','lavfi','-i','anullsrc=channel_layout=stereo:sample_rate=48000']
+  run(ff,['-y','-ss',String(start),...input(src),...silence,'-t',String(end-start),'-filter_complex',filter,'-map','[v]','-map',hasAudio?'0:a:0':'1:a:0','-c:v','libx264','-preset','veryfast','-crf','19','-pix_fmt','yuv420p','-af',quiet?'anull':'loudnorm=I=-16:TP=-1.5:LRA=11','-c:a','aac','-ar','48000','-movflags','+faststart',file],dir)
   const check=probe(join(dir,file))
   if(check.width!==1080||check.height!==1920||!check.aac||check.codec!=='h264'||Math.abs(check.duration-(end-start))>.45)
     throw Error('Export failed audio, codec, duration or dimensions check.')

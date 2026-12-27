@@ -6,6 +6,7 @@ inbox/
 *.srt
 !example-captions.srt
 *.mov
+*.webm
 *.ass
 *.vtt
 my-picks.json
