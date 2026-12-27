@@ -4,4 +4,10 @@ out/
 inbox/
 *.mp4
 *.srt
+!example-captions.srt
+*.mov
+*.ass
+*.vtt
+my-picks.json
+.venv/
 *.wav

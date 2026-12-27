@@ -2,9 +2,29 @@
 
 Find live streams, catch rising uploads and edit vertical clips in a local browser dashboard. Review every export before posting. Use only recordings you own or have permission to download, edit and publish.
 
+## Choose a starting point
+
+| I want to | Start here | What I need |
+| --- | --- | --- |
+| Try it in a minute | Run `npm run demo` | Node 22+ |
+| Make a vertical clip from gameplay | [First session](CLIPPING.md) | Node, FFmpeg and a local recording with audio |
+| Connect YouTube, Twitch, subtitles or video links | [Setup by platform](SETUP.md) | Only credentials and tools for the selected features |
+| Use ChatGPT, Claude, Gemini or Copilot | [Guided AI example](AI-GUIDE.md) | A transcript and a text assistant |
+| Keep model review on my computer | [Local Ollama](AI-GUIDE.md#local-ollama) | A running local model and a transcript |
+| Fix a bug or contribute with an agent | [Contributor guide](CONTRIBUTING.md) and [agent instructions](AGENTS.md) | A clean checkout and synthetic data |
+
+Studio also includes a **Guide** link. It opens the same three how-to guides from your local checkout.
+
 ## Try it without an account
 
 With [Node.js 22 or newer](https://nodejs.org/), run `npm run demo` to select moments from a fictional transcript and generate a sample SRT. Run `npm test` to check the offline logic. Neither command requires FFmpeg, API keys or an npm install.
+
+Try the AI handoff with the included fictional transcript. The first command builds the prompt. The second verifies an example reply and prints a 0–15 second edit.
+
+```sh
+npm run ai:demo
+node ai-example.mjs example-picks.json
+```
 
 ## First video export
 
@@ -13,7 +33,7 @@ With [Node.js 22 or newer](https://nodejs.org/), run `npm run demo` to select mo
 3. Run **Start-ClipScout.cmd** on Windows or run **npm start** from this directory. No npm install is required.
 4. Open **http://127.0.0.1:4173** in your browser. Use the exact address printed by Studio. Leave the terminal open.
 5. Select **New clip → Run test render**. The 18-second test uses a color chart, a quiet tone and timed captions. It works offline without any account.
-6. For your own footage, choose a video and optional SRT, confirm reuse permission, then select **Analyze & render**. You need Whisper if you don't supply timed captions.
+6. For your own footage, choose a video and optional SRT, confirm reuse permission, then select **Analyze & render**. Choose **No captions** for sound and motion analysis without Whisper. Select **Analyze first** to pick ranges yourself before exporting.
 
 ## Optional account setup
 
@@ -26,7 +46,7 @@ On Windows, these optional commands install FFmpeg and the speech and video util
     winget install --id Gyan.FFmpeg --exact
     py -3.11 -m pip install -U openai-whisper "yt-dlp[default]"
 
-Use **Settings** to check detected tools. A green credential check means configured locally. Run **Scan now** to test actual account access. The first Whisper job downloads the base model. Set WHISPER_MODEL to tiny for lower resource use or small for a larger multilingual model. Keep ffmpeg on PATH for Whisper and yt-dlp even when overriding FFMPEG in .env.
+Use **Settings** to check detected tools. A credential checkmark means configured locally. Run `npm run check:connections` to contact configured providers and check access without printing keys. Run **Scan now** to test actual account access. The first Whisper job downloads the base model. Set WHISPER_MODEL to tiny for lower resource use or small for a larger multilingual model. Keep ffmpeg on PATH for Whisper and yt-dlp even when overriding FFMPEG in .env.
 
 ## Discovery
 
@@ -47,7 +67,7 @@ New installs start with empty watchlists, US, UK and Brazilian YouTube charts an
 
 | Input | Requirements |
 | --- | --- |
-| Local recording | Upload one MP4 or MOV with audio, 2 seconds to 4 hours, up to 8 GiB. Supply a UTF-8 SRT timed to the original or use local [Whisper](https://github.com/openai/whisper). |
+| Local recording | Upload one MP4 or MOV with audio, 2 seconds to 4 hours, up to 8 GiB. Supply an SRT, use local [Whisper](https://github.com/openai/whisper), or use No captions. |
 | Direct MP4 | Add exact trusted hostnames to MEDIA_HOSTS, separated by commas. Use a final HTTPS video or binary URL. Redirects and HTML converter pages are rejected. Signed links stay out of the saved project metadata. |
 | YouTube recording or Twitch VOD | **Clip this** opens a confirmation form. The local [yt-dlp](https://github.com/yt-dlp/yt-dlp) installation tries a public, permitted MP4 up to 1080p. Keep it updated. Some YouTube downloads also need [a supported JS runtime](https://github.com/yt-dlp/yt-dlp/wiki/EJS) such as Deno. No playlists, logins, cookies, DRM workarounds or live capture. If the platform blocks a download, import the authorized original instead. |
 | Twitch highlight | For a channel you manage, supply TWITCH_EDITOR_ID and a Twitch user token in TWITCH_EDITOR_TOKEN with editor:manage:clips or channel:manage:clips access. Studio calls the [official download endpoint](https://dev.twitch.tv/docs/api/reference/#get-clips-download). Regular app credentials alone don't grant download rights. |
@@ -62,7 +82,13 @@ No external converter receives your link. No automatic posting. Keep proof of ri
 3. **Analysis** in media.mjs measures sound levels and frame changes at low resolution. Whisper provides word timestamps. Uploaded SRTs use estimated word positions inside each cue.
 4. **Selection** in scoring.mjs looks for English and Portuguese hooks, sentence boundaries, reactions, movement, crowd highlights and a payoff. It penalizes silence and off-target lengths and avoids overlapping picks. Expect fewer clips if the material is repetitive or short. Scores are editing heuristics, not probabilities. Summaries extract sentences and hashtags use frequent terms.
 5. **Rendering** creates H.264/AAC MP4s at 1080 × 1920, normalizes audio, animates current-word highlights or uses white subtitles, and checks the finished streams, dimensions and duration. Choose full-frame blur, center crop or a fixed crop around average movement. The motion estimate does not track individual faces.
-6. **Review** lets you play clips, inspect selection reasons, approve or reject, and save MP4, SRT, transcript, post text and analysis. Use Trim to seek the source, mark a 2–90 second region and render a new version. Framing and caption style come from New clip. Approval is local bookkeeping. Check context, profanity, timing, names, framing and rights manually.
+6. **Review** lets you play clips, inspect selection reasons, approve or reject, and save MP4, SRT, transcript, post text and analysis. Use Edit cut to preview a 2–90 second region, correct its SRT, change framing or title, and render a separate version. Approval is local bookkeeping. Check context, profanity, timing, names, framing and rights manually.
+
+## AI review and editing limits
+
+**Find moments with AI** prepares up to five minutes or 100 lines of speech. Inspect and copy the prompt into your preferred assistant or configure optional local Ollama. Studio validates line IDs, duration and overlap before you preview a suggestion. You decide which cuts to render. Hosted assistants receive only what you choose to paste. Speech-free projects use sound and motion with manual selection.
+
+One cut is one continuous interval. Studio does not join different scenes, follow individual faces, capture live broadcasts, support Kick or automatically publish posts.
 
 ## Storage, recovery and limits
 

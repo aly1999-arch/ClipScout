@@ -9,6 +9,8 @@ TWITCH_EDITOR_TOKEN=
 MEDIA_HOSTS=
 WATCH_INBOX=0
 WHISPER_MODEL=base
+# Optional local AI editor. Leave empty for copy/paste or automatic selection.
+OLLAMA_MODEL=
 PORT=4173
 # Optional absolute paths, for example
 # FFMPEG=C:/Tools/ffmpeg/bin/ffmpeg.exe

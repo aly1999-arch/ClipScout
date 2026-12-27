@@ -3,6 +3,9 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "ai:demo": "node ai-example.mjs",
+    "check:connections": "node connections.mjs",
+    "twitch:authorize": "node twitch-auth.mjs",
     "doctor": "node doctor.mjs",
     "start": "node studio.mjs",
     "test": "node --test",

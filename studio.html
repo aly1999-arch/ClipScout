@@ -8,7 +8,7 @@
 <header><div class="wrap bar">
   <b class="logo"><svg viewBox="0 0 36 36" width="34" height="34" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#c4fa74"/><path d="M9 14V9h6m6 0h6v5M9 22v5h6m6 0h6v-5M15 13l8 5-8 5Z" stroke="#132013" stroke-width="2.5" fill="none" stroke-linejoin="round"/></svg>ClipScout</b>
   <nav><button data-page="radar">Discover</button><button data-page="make">New clip</button><button data-page="library">Projects <span id="total"></span></button></nav>
-  <button id="settings">Settings</button>
+  <a href="/guide" target="_blank" rel="noopener">Guide</a><button id="settings">Settings</button>
 </div></header>
 <main class="wrap">
 <section id="radar">
@@ -32,7 +32,7 @@
       <label>Video link<input id="link" type="url" placeholder="YouTube, Twitch VOD, clip or approved MP4 URL"></label>
       <label id="drop">Or choose a local MP4 or MOV · up to 8 GiB<input type="file" accept=".mp4,.mov" id="video"></label>
       <label>Optional SRT captions<input type="file" accept=".srt" id="srt"></label>
-      <p>Without an SRT, Whisper transcribes locally. Check available tools in Settings.</p>
+      <p>Supply SRT or use Whisper. Without either, select No captions for audio and motion highlights.</p>
       <label class="check"><input id="rights" type="checkbox" required>I have permission to download, edit and reuse this recording.</label>
       <button id="start" class="primary">Analyze &amp; render →</button><p id="uploadStatus" role="status"></p>
     </form>
@@ -41,10 +41,10 @@
         <h2>02 &nbsp; Edit settings</h2>
         <div class="pair"><label>Max clips<input type="number" min="1" max="10" value="3" id="count"></label><label>Target seconds<input type="number" min="15" max="55" value="32" id="target"></label></div>
         <label>Framing<select id="layout"><option value="fit">Full frame · blurred fill</option><option value="motion">Crop · motion center</option><option value="center">Crop · center</option></select></label>
-        <label>Captions<select id="style"><option value="pulse">Highlight current word</option><option value="plain">Plain white</option></select></label>
+        <label>Captions<select id="style"><option value="pulse">Highlight current word</option><option value="plain">Plain white</option><option value="off">No captions · sound and motion</option></select></label><label class="check"><input type="checkbox" id="reviewFirst">Analyze first and choose my own cuts</label><p>Skip automatic renders to review suggestions or edit with your AI assistant.</p>
         <p>1080 × 1920 &nbsp; / &nbsp; H.264 + AAC &nbsp; / &nbsp; 9:16</p>
       </div>
-      <div class="panel"><h2>Test your setup</h2><p>Render an 18-second color chart with captions and a quiet tone. Only FFmpeg is needed.</p><button id="sample">Run test render</button></div>
+      <div class="panel"><h2>Test your setup</h2><p>Render an 18-second color chart with captions and a quiet tone. Only FFmpeg is needed. For a rendered sample, leave Analyze first unchecked.</p><button id="sample">Run test render</button><p>For a guided AI test, keep captions on and open Find moments with AI in the finished project.</p></div>
     </div>
   </div>
 </section>

@@ -1,3 +1,5 @@
+import {highlights} from './montage.mjs'
+import {copyFileSync} from 'node:fs'
 import {spawnSync} from 'node:child_process'
 import {readFileSync,writeFileSync,existsSync,rmSync,mkdirSync,renameSync} from 'node:fs'
 import {resolve,join} from 'node:path'
@@ -65,12 +67,20 @@ export function analyze(src,dir,config={},progress=()=>{}){
   progress('Measuring motion and audio')
   const data=signals(src,info.duration)
   const sidecar=join(dir,'source.srt')
-  progress(existsSync(sidecar)?'Reading captions':'Transcribing speech')
-  const raw=existsSync(sidecar)?readFileSync(sidecar,'utf8'):transcribe(src,dir)
-  const words=transcript(raw,info.duration)
+  const clean=config.style==='off'
+  if(!clean) progress(existsSync(sidecar)?'Reading captions':'Transcribing speech')
+  const raw=clean?null:existsSync(sidecar)?readFileSync(sidecar,'utf8'):transcribe(src,dir)
+  const words=clean?[]:transcript(raw,info.duration)
   writeFileSync(join(dir,'words.json'),JSON.stringify(words))
-  const picks=pick(words,data,config)
-  const report={...info,...describe(words),timing:typeof raw==='string'?'Estimated from SRT':'Whisper words',
+  let picks, fallback=false
+  try{picks=clean?highlights(data,config):pick(words,data,config)}
+  catch(error){
+    if(!error.message.startsWith('No continuous speech window')) throw error
+    fallback=true
+    picks=highlights(data,config)
+  }
+  const report={...info,...describe(words),timing:clean?'No captions':typeof raw==='string'?'Estimated from SRT':'Whisper words',
+    fallback,wordCount:words.length,
     focus:data.focus,signals:{volume:data.volume,motion:data.motion},picks}
   writeFileSync(join(dir,'analysis.json'),JSON.stringify(report))
   return report
@@ -80,18 +90,39 @@ export function render(src,dir,range,name,config={}){
   const {duration,focus}=JSON.parse(readFileSync(join(dir,'analysis.json')))
   if(!Number.isFinite(start)||!Number.isFinite(end)||start<0||end>duration+.001||end-start<2||end-start>90.001)
     throw Error('Cut must be 2–90 seconds within the source.')
-  const words=JSON.parse(readFileSync(join(dir,'words.json')))
-  const excerpt=words.filter(w=>w.start<end&&w.end>start)
-  if(!excerpt.length) throw Error('This cut contains no captions.')
-  const {srt,ass}=subtitles(words,range,config.style)
-  writeFileSync(join(dir,name+'.srt'),srt)
-  writeFileSync(join(dir,name+'.ass'),ass)
-  const meta={...range,...describe(excerpt),name,layout:config.layout||'fit',style:config.style||'pulse'}
+  let excerpt=[],srt='',ass=''
+  if(config.style!=='off'){
+    if(config.corrected){
+      const corrected=transcript(config.corrected,end-start)
+      const result=subtitles(corrected,{start:0,end:end-start},config.style)
+      srt=result.srt
+      ass=result.ass
+      excerpt=corrected
+    }else{
+      const words=JSON.parse(readFileSync(join(dir,'words.json')))
+      excerpt=words.filter(w=>w.start<end&&w.end>start)
+      if(excerpt.length){
+        const result=subtitles(words,range,config.style)
+        srt=result.srt
+        ass=result.ass
+      }
+    }
+  }
+  if(srt){
+    writeFileSync(join(dir,name+'.srt'),srt)
+    writeFileSync(join(dir,name+'.ass'),ass)
+  }
+  const info=describe(excerpt)
+  if(range.title||!info.title){
+    info.title=range.title||'Highlight at '+start.toFixed(1)+'s'
+    info.post=info.title+'\n\n'+info.keywords.slice(0,3).map(k=>'#'+k).join(' ')
+  }
+  const meta={...range,...info,name,layout:config.layout||'fit',style:srt?config.style||'pulse':'off',corrected:!!config.corrected}
   writeFileSync(join(dir,name+'.txt'),meta.post+'\n')
   const fit='[0:v]split=2[a][b];[a]scale=270:480:force_original_aspect_ratio=increase,crop=270:480,boxblur=9:2,scale=1080:1920[bg];[b]scale=1080:1920:force_original_aspect_ratio=decrease:force_divisible_by=2[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2'
   const center=config.layout==='motion'?Math.max(.2,Math.min(.8,focus)):.5
   const crop='[0:v]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920:iw*'+center+'-ow/2:(ih-oh)/2'
-  const filter=(['motion','center'].includes(config.layout)?crop:fit)+',setsar=1,ass='+name+'.ass[v]'
+  const filter=(['motion','center'].includes(config.layout)?crop:fit)+',setsar=1'+(srt?',ass='+name+'.ass':'')+'[v]'
   const file=name+'.partial.mp4'
   run(ff,['-y','-ss',String(start),...input(src),'-t',String(end-start),'-filter_complex',filter,'-map','[v]','-map','0:a:0','-c:v','libx264','-preset','veryfast','-crf','19','-pix_fmt','yuv420p','-af','loudnorm=I=-16:TP=-1.5:LRA=11','-c:a','aac','-ar','48000','-movflags','+faststart',file],dir)
   const check=probe(join(dir,file))
@@ -103,10 +134,6 @@ export function render(src,dir,range,name,config={}){
 }
 
 export function sample(dir){
-  const lines=['How do you hide a cut in plain sight?', 'Wait until the camera starts moving.',
-    'Cut right in the middle of that motion.', 'The second shot continues in the same direction.',
-    'Watch again. Did you spot it?', 'Now try it on your own footage!']
-  const stamp=n=>'00:00:'+String(n).padStart(2,'0')+',000'
-  writeFileSync(join(dir,'source.srt'),lines.map((s,i)=>(i+1)+'\n'+stamp(i*3)+' --> '+stamp(i*3+3)+'\n'+s).join('\n\n'))
+  copyFileSync(new URL('./example-captions.srt',import.meta.url),join(dir,'source.srt'))
   run(ff,['-nostdin','-v','error','-f','lavfi','-i','testsrc2=size=640x360:rate=15','-f','lavfi','-i','sine=frequency=430:sample_rate=44100','-af',"volume='if(between(t,9,12),0.15,0.025)':eval=frame",'-t','18','-c:v','libx264','-preset','ultrafast','-c:a','aac','-y',resolve(dir,'source.mp4')],dir)
 }

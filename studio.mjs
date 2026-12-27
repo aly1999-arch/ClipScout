@@ -1,3 +1,5 @@
+import {suggest} from './ollama.mjs'
+import {validateCaptions} from './subtitle-check.mjs'
 import {createServer} from 'node:http'
 import {diagnose} from './doctor.mjs'
 import {fork} from 'node:child_process'
@@ -24,6 +26,7 @@ const manifest=j=>join(folder(j.id),'project.json')
 let config=settings(load(file('config'),{}))
 let radar=load(file('radar'),{list:[],events:[],errors:[],previous:{},at:0})
 const jobs=new Map(),queue=[]
+let thinking=false
 let active,scanning=false,ingesting=0,nextScan=Date.now()
 const pending=j=>['queued','running','receiving'].includes(j.phase)
 function update(j,patch){
@@ -53,8 +56,8 @@ async function scan(){
 function validateOptions(o={}){
   const {count=3,target=32,layout='fit',style='pulse'}=o
   if(!Number.isInteger(count)||count<1||count>10||!Number.isInteger(target)||target<15||target>55||
-    !['center','motion','fit'].includes(layout)||!['pulse','plain'].includes(style)) throw Error('Check export settings.')
-  return {count,target,layout,style}
+    !['center','motion','fit'].includes(layout)||!['pulse','plain','off'].includes(style)) throw Error('Check export settings.')
+  return {count,target,layout,style,reviewFirst:o.reviewFirst===true}
 }
 function project(title,options={},extra={}){
   const j={id:randomUUID(),created:Date.now(),title:String(title||'Recording').slice(0,160),options:validateOptions(options),
@@ -135,7 +138,7 @@ function send(res,data,status=200){
 function stream(req,res,path){
   const size=statSync(path).size
   const ext=path.split('.').pop()
-  const type={mp4:'video/mp4',html:'text/html; charset=utf-8',css:'text/css',js:'text/javascript',json:'application/json',txt:'text/plain; charset=utf-8',srt:'application/x-subrip'}[ext]
+  const type={mp4:'video/mp4',html:'text/html; charset=utf-8',md:'text/plain; charset=utf-8',css:'text/css',js:'text/javascript',mjs:'text/javascript',json:'application/json',txt:'text/plain; charset=utf-8',srt:'application/x-subrip'}[ext]
   const range=req.headers.range?.match(/^bytes=(\d+)-(\d*)$/)
   const start=range?Number(range[1]):0,end=range?.[2]?Math.min(size-1,Number(range[2])):size-1
   if(start>end) return send(res,{error:'Invalid range'},416)
@@ -161,12 +164,16 @@ export async function route(req,res){
   const [,action,id,name]=path.split('/')
   const j=jobs.get(id)
   if(req.method==='GET'){
+    if(['/guides/example-captions.srt','/guides/example-picks.json'].includes(path))return stream(req,res,join(here,id))
+    if(path==='/guide')return stream(req,res,join(here,'help.html'))
+    if(path==='/help.js')return stream(req,res,join(here,'help.js'))
+    if(['/guides/SETUP.md','/guides/AI-GUIDE.md','/guides/CLIPPING.md'].includes(path))return stream(req,res,join(here,id))
     if(path==='/') return stream(req,res,join(here,'studio.html'))
-    if(['/studio.css','/ui.js'].includes(path)) return stream(req,res,join(here,action))
+    if(['/studio.css','/ui.js','/editor.mjs','/review.js'].includes(path)) return stream(req,res,join(here,action))
     if(path==='/state'){
       const {previous,...feed}=radar
       const projects=[...jobs.values()].sort((a,b)=>b.created-a.created).map(job=>({...job,hasSource:existsSync(join(folder(job.id),'source.mp4'))}))
-      return send(res,{config,feed,jobs:projects,tools,scanning,nextScan,token,inbox:process.env.WATCH_INBOX==='1'})
+      return send(res,{config,feed,jobs:projects,tools,ollama:!!process.env.OLLAMA_MODEL,scanning,nextScan,token,inbox:process.env.WATCH_INBOX==='1'})
     }
     if(action==='files' && j && /^(source\.mp4|words\.json|analysis\.json|clip-\d+\.(mp4|srt|txt|json))$/.test(name))
       return stream(req,res,join(folder(id),name))
@@ -194,6 +201,8 @@ export async function route(req,res){
   }else if(path==='/new'){
     if(data.permission!==true) throw Error('Confirm permission to edit the recording.')
     if(queue.length>=20) throw Error('Queue full')
+    if(data.srt&&data.options?.style==='off') throw Error('Enable captions or clear the SRT before importing.')
+    if(!data.srt && data.options?.style!=='off' && !tools.Whisper) throw Error('Add SRT, install Whisper, or choose No captions.')
     const source=data.link?classify(data.link):null
     const match=source&&radar.list.find(r=>(source.kind==='video'&&r.url===source.url)||(source.kind==='twitch'&&r.key==='clip:'+source.id))
     if(match?.type==='live') throw Error('Wait for a finished recording.')
@@ -207,10 +216,24 @@ export async function route(req,res){
     rmSync(folder(j.id),{recursive:true})
     jobs.delete(j.id)
   }else if(j&&!pending(j)){
-    if(action==='trim'&&j.report){
+    if(action==='suggest'&&j.report){
+      if(thinking) throw Error('Wait for the current Ollama request to finish.')
+      thinking=true
+      try{
+        const words=load(join(folder(id),'words.json'),[])
+        const picks=await suggest(words,j.report.duration,data)
+        return send(res,{picks})
+      }finally{thinking=false}
+    }else if(action==='trim'&&j.report){
       const {start,end}=data
       if(!Number.isFinite(start)||!Number.isFinite(end)||start<0||end>j.report.duration||end-start<2||end-start>90) throw Error('Enter 2–90 seconds inside the video.')
-      enqueue(j,null,{start,end},validateOptions(data.options))
+      const options=validateOptions(data.options)
+      const title=String(data.title||'').trim().replace(/[\u0000-\u001f]/g,' ').slice(0,100)
+      if(data.corrected){
+        if(options.style==='off') throw Error('Choose a caption style for corrected subtitles.')
+        options.corrected=validateCaptions(data.corrected,end-start)
+      }
+      enqueue(j,null,{start,end,title},options)
     }else if(action==='retry'&&existsSync(join(folder(id),'source.mp4'))){
       sidecar(j,data.srt)
       enqueue(j)

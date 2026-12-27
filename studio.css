@@ -1,3 +1,21 @@
+textarea{display:block;width:100%;margin:8px 0;resize:vertical;background:#101214;color:#f3f6fa;border:1px solid #343a41;border-radius:8px;padding:12px;font:14px/1.55 Consolas,monospace}
+.assistant article{padding:14px 0;border-top:1px solid var(--line)}
+.assistant summary, #trim summary{padding:12px 0;font-weight:600}
+.assistant[open],#trim[open]{padding:12px 0;border-top:1px solid var(--line);margin-top:12px}
+#trim{scroll-margin-top:16px}
+#ideas p{max-height:140px;overflow:auto}
+
+.guide{display:grid;grid-template-columns:245px minmax(0,720px);gap:54px;justify-content:center;margin-bottom:90px}
+.guide aside{position:sticky;top:20px;align-self:start;max-height:90vh;overflow:auto}
+.guide aside button{background:transparent;border:0;color:#c2cad5;padding:6px;margin:3px 0}
+.guide aside button:hover,.guide a,nav a.active{color:var(--green);text-decoration:underline}
+.guide h2{margin:40px 0 12px;scroll-margin:20px}
+.guide p,.guide blockquote{font-size:16px;line-height:1.7;color:#ced2db;overflow-wrap:anywhere}
+.guide strong{color:white}
+.guide code,.guide pre{background:#1d2429;color:#e6f6cf;padding:3px 5px;font:14px/1.6 Consolas,monospace;border-radius:5px}
+.guide pre{padding:18px;white-space:pre-wrap;overflow-wrap:anywhere;margin:10px 0}
+.guide blockquote{margin:0;padding:14px 20px;border-left:3px solid var(--green);background:#181e1d}
+@media(max-width:850px){.guide{display:block}.guide aside{position:static;max-height:none;margin-bottom:22px}.guide #contents{display:flex}.guide aside button{width:170px}}
 :root{color-scheme:dark;--bg:#101214;--card:#191c20;--line:#30343b;--text:#f3f6fa;--muted:#a2a9b6;--green:#c4fa74;--err:#ffada8;font:15px/1.48 "Segoe UI",Arial,sans-serif;color:var(--text);background:var(--bg)}
 *{box-sizing:border-box}
 body,h1,h2,h3,p{margin:0}

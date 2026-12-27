@@ -1,3 +1,4 @@
+import {aiPanel,editorPanel,editRange,bindReview} from './review.js'
 const $=id=>document.getElementById(id)
 const esc=value=>String(value??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]))
 const number=n=>n==null?'—':n.toLocaleString()
@@ -56,7 +57,7 @@ $('config').onsubmit=async e=>{
     await refresh()
   }catch(err){$('settingsError').textContent=err.message}
 }
-const opts=()=>({count:Number($('count').value),target:Number($('target').value),layout:$('layout').value,style:$('style').value})
+const opts=()=>({count:Number($('count').value),target:Number($('target').value),layout:$('layout').value,style:$('style').value,reviewFirst:$('reviewFirst').checked})
 function showJob(id){
   current=id
   jobVersion=''
@@ -69,7 +70,8 @@ $('import').onsubmit=async e=>{
   if(!!video===!!link) return toast('Select either a local video or a link.')
   if(sub?.size>5000000||video?.size>8*1024**3) return toast('Use an SRT under 5 MB and a video up to 8 GiB.')
   if(!state.tools.FFmpeg) return toast('Install FFmpeg and restart Studio.')
-  if(!sub&&!state.tools.Whisper) return toast('Add a timed SRT file or install Whisper and restart.')
+  if(sub&&opts().style==='off')return toast('Choose a caption style or clear the SRT file.')
+  if(!sub&&!state.tools.Whisper&&opts().style!=='off')return toast('Select No captions, supply SRT or install Whisper.')
   $('start').disabled=true
   try{
     $('uploadStatus').textContent='Preparing project…'
@@ -123,8 +125,8 @@ function card(c,path,busy){
   return '<article class="clip"><video controls preload="metadata" playsinline src="'+file+'.mp4"></video><div>'+
     '<div class="eyebrow">'+(c.score==null?'CUSTOM CUT':c.score+' / 100')+' · '+c.start.toFixed(1)+'–'+c.end.toFixed(1)+' s</div><h2>'+esc(c.title)+'</h2>'+
     '<div class="pills">'+(c.reasons||[]).map(r=>'<span class="pill">'+esc(r)+'</span>').join('')+'</div><p>'+esc(c.post)+'</p>'+
-    '<div class="actions">'+download(file+'.mp4','MP4')+download(file+'.srt','SRT')+download(file+'.txt','Post')+'<button data-copy="'+c.name+'">Copy text</button></div>'+
-    '<div class="actions"><small class="'+decision+'">'+decision+'</small>'+(busy?'':'<button data-approve="'+c.name+'">Approve</button><button data-reject="'+c.name+'">Reject</button><button data-edit="'+c.name+'">Trim</button>')+'</div></div></article>'
+    '<div class="actions">'+download(file+'.mp4','MP4')+(c.style==='off'?'':download(file+'.srt','SRT'))+download(file+'.txt','Post')+'<button data-copy="'+c.name+'">Copy text</button></div>'+
+    '<div class="actions"><small class="'+decision+'">'+decision+'</small>'+(busy?'':'<button data-approve="'+c.name+'">Approve</button><button data-reject="'+c.name+'">Reject</button><button data-edit="'+c.name+'">Edit cut</button>')+'</div></div></article>'
 }
 async function timeline(j,path){
   const data=await api(path.slice(1)+'analysis.json')
@@ -139,9 +141,10 @@ async function timeline(j,path){
   }
   canvas.onclick=e=>{
     const time=e.offsetX/canvas.clientWidth*data.duration
+    $('corrections').value=''
     $('source').currentTime=time
     $('from').value=time.toFixed(2)
-    $('to').value=Math.min(data.duration,time+32).toFixed(2)
+    $('to').value=Math.min(data.duration,Number((time+32).toFixed(2)))
   }
 }
 function drawJobs(){
@@ -155,12 +158,14 @@ function drawJobs(){
   jobVersion=version
   const path='/files/'+j.id+'/',r=j.report
   const busy=['running','queued','receiving'].includes(j.phase)
-  const tools=r&&!busy?'<details id="trim"><summary>Adjust a cut · original timeline</summary><video controls id="source" preload="metadata" src="'+path+'source.mp4"></video><canvas width="960" height="100" id="timeline"></canvas><small>Audio in green, motion in purple. Select a position to set the start.</small><div class="pair"><label>From (s)<input type="number" step=".01" id="from" value="0"></label><label>To (s)<input type="number" step=".01" id="to" value="'+Math.min(32,r.duration)+'"></label></div><div class="actions"><button id="markIn">Set start here</button><button id="markOut">Set end here</button><button id="cut" class="primary">Render new cut</button></div><small>Uses framing and caption choices from New clip.</small></details>':''
+  const tools=r&&!busy?'<details id="trim"><summary>Adjust a cut · original timeline</summary><video controls id="source" preload="metadata" src="'+path+'source.mp4"></video><canvas width="960" height="100" id="timeline"></canvas><small>Audio in green, motion in purple. Select a position to set the start.</small><div class="pair"><label>From (s)<input type="number" step=".01" id="from" value="0"></label><label>To (s)<input type="number" step=".01" id="to" value="'+Math.min(32,r.duration)+'"></label></div><div class="actions"><button id="markIn">Set start here</button><button id="markOut">Set end here</button></div>'+editorPanel()+'</details>':''
   $('review').innerHTML='<div class="panel"><h2>'+esc(j.title)+'</h2><p class="'+(j.phase==='failed'?'bad':'')+'">'+esc(j.status)+'</p>'+
     (j.reference?'<a target="_blank" rel="noreferrer" href="'+safe(j.reference)+'">'+esc(j.credit||'Source')+' ↗</a>':'')+
     (r?'<p>'+esc(r.summary)+'</p><small>'+r.duration.toFixed(1)+'s · '+esc(r.timing)+'</small><div class="actions">'+download(path+'analysis.json','Analysis')+download(path+'words.json','Transcript')+'</div>':'')+
-    tools+(j.phase==='failed'&&j.hasSource?'<label>Optional replacement SRT<input type="file" id="replace" accept=".srt"></label><button id="retry">Retry analysis</button>':'')+
+    (r?.fallback?'<p>Speech was sparse. Picks use sound and motion. Check captions on each cut.</p>':'')+
+    (tools?aiPanel(r):'')+tools+(j.phase==='failed'&&j.hasSource?'<label>Optional replacement SRT<input type="file" id="replace" accept=".srt"></label><button id="retry">Retry analysis</button>':'')+
     ((!busy||j.status==='Waiting for source')?'<div class="actions"><button id="remove">Delete project</button></div>':'')+'</div>'+j.clips.map(c=>card(c,path,busy)).join('')
+  if(tools) bindReview(j,api,state.ollama,toast)
   if(tools) timeline(j,path).catch(e=>toast(e.message))
 }
 function paint(){
@@ -208,15 +213,27 @@ document.addEventListener('click',async e=>{
     else if(d.approve||d.reject)await api('review/'+current,{name:d.approve||d.reject,decision:d.approve?'approved':'rejected'})
     else if(id==='remove'&&confirm('Delete this local project, its source copy and all exported clips?'))await api('remove/'+current,{confirm:current})
     else if(id==='retry')await api('retry/'+current,{srt:await $('replace').files[0]?.text()})
-    else if(id==='markIn'||id==='markOut')$(id==='markIn'?'from':'to').value=$('source').currentTime.toFixed(2)
-    else if(id==='cut')await api('trim/'+current,{start:Number($('from').value),end:Number($('to').value),options:opts()})
-    else if(d.edit){
+    else if(id==='markIn'||id==='markOut'){
+      $('corrections').value=''
+      $(id==='markIn'?'from':'to').value=Math.min(j.report.duration,Number($('source').currentTime.toFixed(2)))
+    }else if(id==='cut'){
+      await api('trim/'+current,{start:Number($('from').value),end:Number($('to').value),
+        title:$('headline').value,corrected:$('corrections').value.trim()===$('corrections').dataset.original?'':$('corrections').value.trim(),
+        options:{layout:$('reframe').value,style:$('restyle').value}})
+    }else if(d.edit){
       const c=j.clips.find(c=>c.name===d.edit)
-      $('trim').open=true
-      $('from').value=c.start.toFixed(2)
-      $('to').value=c.end.toFixed(2)
-      $('source').currentTime=c.start
-      $('trim').scrollIntoView()
+      editRange(c)
+      if(c.style!=='off'){
+        const box=$('corrections')
+        const res=await fetch('/files/'+j.id+'/'+c.name+'.srt')
+        if(res.ok){
+          const text=await res.text()
+          if(box.isConnected&&!box.value&&Number($('from').value)===c.start&&Number($('to').value)===c.end){
+            box.value=text
+            box.dataset.original=c.corrected?'':box.value.trim()
+          }
+        }
+      }
     }else return
     await refresh()
   }catch(err){toast(err.message)}

@@ -27,6 +27,12 @@ ClipScout helps people review sources and edit recordings locally. Keep the core
 | studio.html, studio.css and ui.js | Browser interface |
 | doctor.mjs and connect-youtube.mjs | Setup and diagnostics |
 
+## Testing a change to the AI workflow
+
+Use the fictional transcript in example-captions.srt. Run node ai-example.mjs example-picks.json and confirm the 0–15 second selection. Run the flow check to render it. Verify that an impossible line number is rejected. Use mocked account responses in tests and never include authorization codes in fixtures from a live account.
+
+The local Guide reads SETUP.md, CLIPPING.md and AI-GUIDE.md. Use headings, paragraphs, short lists and fenced code blocks. The in-app reader handles that subset of Markdown. Keep relative links covered by editing.test.mjs.
+
 ## Before sharing
 
 - Use your own API credentials for live checks. Never include keys, signed links, account identifiers, source media, transcripts or private analytics in an issue or pull request.

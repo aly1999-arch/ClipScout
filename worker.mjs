@@ -17,9 +17,9 @@ process.once('message',async task=>{
       process.send({clip:render(src,dir,trim,'clip-'+(offset+1),options)})
     }else{
       const analysis=analyze(src,dir,options,progress)
-      const {duration,summary,keywords,timing}=analysis
-      process.send({report:{duration,summary,keywords,timing}})
-      for(const [i,pick] of analysis.picks.entries()){
+      const {duration,summary,keywords,timing,wordCount,fallback}=analysis
+      process.send({report:{duration,summary,keywords,timing,wordCount,fallback}})
+      if(!options.reviewFirst) for(const [i,pick] of analysis.picks.entries()){
         progress('Rendering '+(i+1)+' of '+analysis.picks.length)
         process.send({clip:render(src,dir,pick,'clip-'+(i+offset+1),options)})
       }
