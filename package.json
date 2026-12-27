@@ -1,0 +1,7 @@
+{
+  "name":"clipscout",
+  "private":true,
+  "type":"module",
+  "scripts":{"test":"node --test","demo":"node cli.js demo"},
+  "engines":{"node":">=22"}
+}
