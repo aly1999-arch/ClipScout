@@ -45,6 +45,10 @@ Prefer a ZIP? [Download the source](https://github.com/aly1999-arch/ClipScout/ar
 
 You can also open the setup, editing and AI guides from **Guide** inside Studio.
 
+![Three frames of a magpie in flight, with the middle frame circled in lime](clipscout-contact.webp)
+
+**This is our first release of ClipScout.** If a cut starts too late or a caption lands on the wrong word, [tell us what happened](https://github.com/aly1999-arch/ClipScout/issues). Thanks to everyone who tries it, reports a bug or [helps build the next version](CONTRIBUTING.md).
+
 ## See the exports
 
 | Full frame with blurred background | Center crop | Motion crop |
@@ -195,7 +199,7 @@ The first command runs offline unit tests with mocked API responses. The video t
 
 ## License and footage credits
 
-The code, guides and two original ClipScout illustrations use the [MIT License](LICENSE). The preview MP4s and JPGs are trimmed, reframed and scaled adaptations. Their individual terms follow the original sources. Keep the credit and license with each preview you share.
+The code, guides and three ClipScout illustrations use the [MIT License](LICENSE). The preview MP4s and JPGs are trimmed, reframed and scaled adaptations. Their individual terms follow the original sources. Keep the credit and license with each preview you share.
 
 - **Sea cucumber** — [Ex1402-dive06 red animal](https://commons.wikimedia.org/wiki/File:Ex1402-dive06_red_animal.webm) by NOAA Okeanos Explorer. Added a blurred background and captions. [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
 - **Ring-tailed lemurs** — [Ring-tailed lemurs (Lemur catta)](https://commons.wikimedia.org/wiki/File:Ring-tailed_lemurs_%28Lemur_catta%29.webm) by The Nature Box. Added captions. Source and adaptation under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/).
